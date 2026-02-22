@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador - Lista Circular</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Configuración para habilitar colors neón y modo oscuro -->
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        neonGreen: '#39ff14',
+                        neonBlue: '#00d2ff',
+                        neonPink: '#ff00ff',
+                        darkBg: '#0f0f1b',
+                        cardBg: '#1a1a2e',
+                    },
+                    boxShadow: {
+                        'neon-green': '0 0 10px #39ff14, 0 0 20px #39ff14, 0 0 30px #39ff14',
+                        'neon-blue': '0 0 5px #00d2ff, 0 0 10px #00d2ff',
+                        'neon-pink': '0 0 10px #ff00ff, 0 0 20px #ff00ff',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #0f0f1b;
+            color: #e0e0e0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow-x: hidden;
+        }
+
+        /* Contenedor SVG principal donde dibujamos los nodos y líneas */
+        #visualizer-container {
+            position: relative;
+            width: 100%;
+            height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* Estilos del Nodo SVG */
+        .node-circle {
+            fill: #1a1a2e;
+            stroke: #39ff14;
+            stroke-width: 3;
+            filter: drop-shadow(0 0 5px #39ff14);
+            transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        .node-text {
+            fill: #ffffff;
+            font-size: 16px;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: central;
+            pointer-events: none;
+            text-shadow: 0 0 5px #ffffff;
+        }
+
+        /* Animación de entrada para nodos nuevos */
+        .node-enter .node-circle {
+            r: 0;
+            opacity: 0;
+        }
+
+        .node-enter-active .node-circle {
+            r: 25;
+            /* Radio final */
+            opacity: 1;
+        }
+
+        /* Estilos de la Línea SVG */
+        .link-line {
+            stroke: #00d2ff;
+            stroke-width: 2;
+            stroke-dasharray: 5, 5;
+            fill: none;
+            filter: drop-shadow(0 0 3px #00d2ff);
+            transition: all 0.5s ease;
+        }
+
+        /* Animación para que la flecha "dibuje" la conexión */
+        .link-line-animate {
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: drawLine 0.8s ease forwards;
+        }
+
+        @keyframes drawLine {
+            to {
+                stroke-dashoffset: 0;
+            }
+        }
+
+        /* Estilo para simular la flecha al final de la línea.
+           Se agrega a través de defs en el SVG. */
+
+        /* Título Neón */
+        .neon-text-title {
+            color: #fff;
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 20px #ff00ff, 0 0 40px #ff00ff, 0 0 80px #ff00ff;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen flex flex-col items-center py-10">
+
+    <header class="mb-8 text-center">
+        <h1 class="text-4xl font-black neon-text-title uppercase tracking-widest">
+            Lista Circular
+        </h1>
+        <p class="text-neonBlue mt-2 font-mono text-sm tracking-wider">ESTRUCTURAS DE DATOS_</p>
+    </header>
+
+    <!-- Panel de Control -->
+    <div class="bg-cardBg p-6 rounded-xl border border-neonBlue shadow-neon-blue mb-8 w-full max-w-md">
+        <div class="flex flex-col gap-4">
+
+            <div class="flex items-center gap-4">
+                <input type="number" id="nodeValue" placeholder="Valor (ej. 10)"
+                    class="flex-1 bg-darkBg border border-neonPink text-white p-3 rounded outline-none focus:ring-2 focus:ring-neonPink font-mono">
+                <button onclick="uiInsertNode()"
+                    class="bg-transparent hover:bg-neonGreen text-neonGreen hover:text-darkBg border-2 border-neonGreen font-bold py-2 px-6 rounded transition-colors duration-300 shadow-neon-green">
+                    INSERTAR
+                </button>
+            </div>
+
+            <div class="flex items-center gap-4 mt-2">
+                <input type="number" id="deleteValue" placeholder="Valor a eliminar"
+                    class="flex-1 bg-darkBg border border-gray-600 text-white p-3 rounded outline-none focus:ring-2 focus:ring-white font-mono">
+                <button onclick="uiDeleteNode()"
+                    class="bg-transparent hover:bg-neonPink text-neonPink hover:text-darkBg border-2 border-neonPink font-bold py-2 px-6 rounded transition-colors duration-300 shadow-[0_0_10px_#ff00ff]">
+                    ELIMINAR
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Contenedor de Visualización SVG -->
+    <div class="w-full max-w-4xl relative border border-gray-800 rounded-2xl bg-black bg-opacity-50 overflow-hidden"
+        style="height: 500px;">
+        <!-- Rejilla de fondo estilo ciberpunk -->
+        <div class="absolute inset-0 opacity-10 pointer-events-none"
+            style="background-image: linear-gradient(#00d2ff 1px, transparent 1px), linear-gradient(90deg, #00d2ff 1px, transparent 1px); background-size: 30px 30px;">
+        </div>
+
+        <svg id="visualizer-svg" width="100%" height="100%">
+            <!-- Definición de la flecha para las líneas -->
+            <defs>
+                <marker id="arrow" viewBox="0 -5 10 10" refX="25" refY="0" markerWidth="6" markerHeight="6"
+                    orient="auto">
+                    <path d="M0,-5L10,0L0,5" fill="#00d2ff" />
+                </marker>
+                <marker id="arrow-return" viewBox="0 -5 10 10" refX="25" refY="0" markerWidth="6" markerHeight="6"
+                    orient="auto">
+                    <!-- Flecha rosada para la conexión circular -->
+                    <path d="M0,-5L10,0L0,5" fill="#ff00ff" />
+                </marker>
+            </defs>
+
+            <!-- Grupo donde iran las lineas para que queden detras de los nodos -->
+            <g id="linksGroup"></g>
+            <!-- Grupo donde iran los circulos (nodos) -->
+            <g id="nodesGroup"></g>
+        </svg>
+
+    </div>
+
+    <!-- Toast / Mensajes Log -->
+    <div id="toast"
+        class="fixed bottom-4 right-4 bg-gray-900 border-l-4 border-neonBlue text-white p-4 rounded shadow-lg transition-transform transform translate-y-20 opacity-0 duration-300 font-mono text-sm max-w-sm">
+    </div>
+
+    <!-- Script de lógica conectada al Visualizador -->
+    <script src="ListaCircular.js"></script>
+    <script>
+        // ============== LOGICA DE LA INTERFAZ ==============
+
+        // 1. Instanciamos la Lista Circular de tu archivo ListaCircular.js
+        const lista = new ListaCircular();
+
+        // 2. Referencias al DOM (SVG)
+        const svg = document.getElementById('visualizer-svg');
+        const nodesGroup = document.getElementById('nodesGroup');
+        const linksGroup = document.getElementById('linksGroup');
+
+        // Función Helper para notificaciones
+        function showToast(msg, colorHex = '#00d2ff') {
+            const toast = document.getElementById('toast');
+            toast.textContent = `> ${msg}`;
+            toast.style.borderLeftColor = colorHex;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // ================= DIBUJAR LA LISTA =================
+        function renderGraph() {
+            // Limpiamos los grupos del SVG antes de redibujar
+            nodesGroup.innerHTML = '';
+            linksGroup.innerHTML = '';
+
+            if (!lista.cabeza) return;
+
+            // Primero recolectamos todos los datos para calcular posiciones
+            const nodes = [];
+            let current = lista.cabeza;
+            do {
+                nodes.push(current.dato);
+                current = current.siguiente;
+            } while (current !== lista.cabeza);
+
+            const numNodes = nodes.length;
+            const centerX = svg.clientWidth / 2;
+            const centerY = svg.clientHeight / 2;
+            const radius = Math.min(centerX, centerY) - 80; // Radio del círculo principal
+
+            // Array para guardar coordenadas calculadas de cada nodo
+            const nodePositions = [];
+
+            // 1. Calcular posiciones y Dibujar Nodos
+            nodes.forEach((dato, index) => {
+                // Matemáticas para distribuir los nodos en un círculo perfecto
+                // Empezamos en -PI/2 (arriba)
+                const angle = (index / numNodes) * (2 * Math.PI) - (Math.PI / 2);
+
+                // Si solo hay 1 nodo, lo ponemos al centro
+                const x = numNodes === 1 ? centerX : centerX + radius * Math.cos(angle);
+                const y = numNodes === 1 ? centerY : centerY + radius * Math.sin(angle);
+
+                nodePositions.push({ x, y, dato });
+
+                // Crear Grupo del Nodo (`<g>`)
+                const nodeG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                // Clase para la animación de entrada si es el último nodo añadido
+                // (Para simplificar, en cada render simulamos que "entra" suavemente)
+
+                // Crear Círculo (`<circle>`)
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute('cx', x);
+                circle.setAttribute('cy', y);
+                circle.setAttribute('r', '25'); // Radio del nodo
+                circle.setAttribute('class', 'node-circle');
+
+                // Efecto visual: Si es la cabeza, borde rosado; si no, verde neón
+                if (index === 0) {
+                    circle.style.stroke = "#ff00ff";
+                    circle.style.filter = "drop-shadow(0 0 5px #ff00ff)";
+                }
+
+                // Crear Texto (`<text>`)
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute('x', x);
+                text.setAttribute('y', y);
+                text.setAttribute('class', 'node-text');
+                text.textContent = dato;
+
+                // Armar el nodo
+                nodeG.appendChild(circle);
+                nodeG.appendChild(text);
+
+                // Animación pop al entrar
+                nodeG.style.transformOrigin = `${x}px ${y}px`;
+                nodeG.animate([
+                    { transform: 'scale(0)', opacity: 0 },
+                    { transform: 'scale(1.1)', opacity: 1 },
+                    { transform: 'scale(1)', opacity: 1 }
+                ], { duration: 400, easing: 'ease-out' });
+
+                nodesGroup.appendChild(nodeG);
+            });
+
+            // 2. Dibujar Conexiones (Líneas)
+            for (let i = 0; i < numNodes; i++) {
+                const posActual = nodePositions[i];
+                // El siguiente índice. Si es el último, el siguiente es el 0 (Circular).
+                const ni = (i + 1) % numNodes;
+                const posSiguiente = nodePositions[ni];
+
+                const isReturnLine = (i === numNodes - 1 && numNodes > 1);
+
+                // Crear Trazado (`<path>`)
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+
+                // Si hay un solo nodo, la línea hace un bucle sobre sí misma
+                if (numNodes === 1) {
+                    // Curva de Bezier para hacer un lazo que sale y vuelve al mismo nodo
+                    const loopPath = `M ${posActual.x} ${posActual.y - 25} 
+                                      C ${posActual.x + 80} ${posActual.y - 80},
+                                        ${posActual.x + 80} ${posActual.y + 80},
+                                        ${posActual.x} ${posActual.y + 25}`;
+                    path.setAttribute('d', loopPath);
+                    path.setAttribute('class', 'link-line link-line-animate');
+                    path.setAttribute('marker-end', 'url(#arrow-return)');
+                    path.style.stroke = "#ff00ff"; // Rosa para bucle
+                } else {
+                    // Línea recta entre dos nodos distintos
+                    path.setAttribute('d', `M ${posActual.x} ${posActual.y} L ${posSiguiente.x} ${posSiguiente.y}`);
+                    path.setAttribute('class', 'link-line link-line-animate');
+
+                    if (isReturnLine) {
+                        path.setAttribute('marker-end', 'url(#arrow-return)');
+                        path.style.stroke = "#ff00ff"; // Retorno a la cabeza
+                        path.style.filter = "drop-shadow(0 0 3px #ff00ff)";
+                        // Curvar ligeramente la línea de retorno para que se distinga
+                        path.setAttribute('d', `M ${posActual.x} ${posActual.y} 
+                                                Q ${centerX} ${centerY}, 
+                                                ${posSiguiente.x} ${posSiguiente.y}`);
+                        path.setAttribute('fill', 'transparent');
+
+                    } else {
+                        path.setAttribute('marker-end', 'url(#arrow)');
+                    }
+                }
+
+                linksGroup.appendChild(path);
+            }
+        }
+
+
+        // ================= ACCIONES DE BOTONES =================
+
+        function uiInsertNode() {
+            const input = document.getElementById('nodeValue');
+            const val = input.value.trim();
+
+            if (val === '') return;
+
+            // 1. Lógica interna: Ejecutamos el método que creaste en ListaCircular.js
+            // Guardamos temporalmente si estaba vacía para el mensaje
+            const estabaVacia = lista.cabeza === null;
+            lista.agregar(val);
+
+            // 2. Lógica visual: Redibujamos
+            renderGraph();
+            input.value = ''; // Limpiar input
+
+            if (estabaVacia) {
+                showToast(`Nodo Cabeza insertado: ${val}`, '#39ff14');
+            } else {
+                showToast(`Nodo insertado: ${val}`, '#39ff14');
+            }
+        }
+
+        function uiDeleteNode() {
+            const input = document.getElementById('deleteValue');
+            const val = input.value.trim();
+
+            if (val === '') return;
+
+            // IMPORTANTE: Tu archivo original JS de ListaCircular aún no tiene la función "eliminar",
+            // así que la añadiremos dinámicamente aquí a la instancia (Monkey Patching visual), 
+            // PERO te recomiendo como práctica añadirla luego físicamente a ListaCircular.js.
+
+            if (!lista.cabeza) {
+                showToast('❌ La lista está vacía', '#ff0000');
+                return;
+            }
+
+            let actual = lista.cabeza;
+            let previo = lista.cola; // Empezamos con el previo apuntando al último
+            let encontrado = false;
+
+            do {
+                // Comparamos convirtiendo a string por seguridad
+                if (String(actual.dato) === String(val)) {
+                    encontrado = true;
+                    // Caso 1: Hay un solo nodo en la lista
+                    if (actual === lista.cabeza && actual.siguiente === lista.cabeza) {
+                        lista.cabeza = null;
+                        lista.cola = null;
+                    }
+                    // Caso 2: El nodo a eliminar es la cabeza
+                    else if (actual === lista.cabeza) {
+                        lista.cabeza = actual.siguiente;
+                        lista.cola.siguiente = lista.cabeza; // Mantenemos la circularidad
+                    }
+                    // Caso 3: El nodo a eliminar es la cola
+                    else if (actual === lista.cola) {
+                        previo.siguiente = lista.cabeza;
+                        lista.cola = previo;
+                    }
+                    // Caso 4: El nodo está en medio
+                    else {
+                        previo.siguiente = actual.siguiente;
+                    }
+                    break;
+                }
+                previo = actual;
+                actual = actual.siguiente;
+            } while (actual !== lista.cabeza);
+
+            if (encontrado) {
+                renderGraph();
+                showToast(`🗑️ Nodo eliminado: ${val}`, '#ff00ff');
+                input.value = '';
+            } else {
+                showToast(`❌ Valor ${val} no encontrado`, '#ff0000');
+            }
+        }
+
+        // Manejar "Enter" en los inputs
+        document.getElementById('nodeValue').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') uiInsertNode();
+        });
+        document.getElementById('deleteValue').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') uiDeleteNode();
+        });
+
+        // Dibujo inicial (vacío)
+        renderGraph();
+
+        // Opcional: Para evitar que el log en consola original ensucie si lo abres directo,
+        // restauramos consola si venía tocada del HTML anterior.
+        // Pero lo dejamos normal.
+    </script>
+</body>
+
+</html>
