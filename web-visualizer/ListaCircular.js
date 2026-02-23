@@ -48,10 +48,59 @@ class ListaCircular {
             // Si ya existen elementos, lo añadimos después del último
             this.cola.siguiente = nuevoNodo;
             this.cola = nuevoNodo; // Actualizamos la "cola" para que sea el nuevo nodo
-            
+
             // Para mantener la lista circular, el último apunta OBLIGATORIAMENTE al primero
             this.cola.siguiente = this.cabeza;
         }
+    }
+
+    /**
+     * Elimina el primer elemento de la lista que coincida con el valor pasado.
+     * En Java: `public boolean eliminar(Object dato)` devolviendo true si eliminó, false si no.
+     */
+    eliminar(dato) {
+        if (!this.cabeza) {
+            return false; // La lista está vacía
+        }
+
+        let actual = this.cabeza;
+        let previo = this.cola; // Empezamos asumiendo que el previo a la cabeza es la cola
+        let encontrado = false;
+
+        do {
+            // Comparamos el dato (usamos conversión a string para evitar problemas de tipos básicos del input)
+            if (String(actual.dato) === String(dato)) {
+                encontrado = true;
+
+                // Caso 1: Hay un solo nodo en la lista
+                if (actual === this.cabeza && actual.siguiente === this.cabeza) {
+                    this.cabeza = null;
+                    this.cola = null;
+                }
+                // Caso 2: El nodo a eliminar es la cabeza
+                else if (actual === this.cabeza) {
+                    this.cabeza = actual.siguiente; // Movemos la cabeza al siguiente
+                    this.cola.siguiente = this.cabeza; // La cola apunta a la nueva cabeza obligatoriamente
+                }
+                // Caso 3: El nodo a eliminar es la cola
+                else if (actual === this.cola) {
+                    previo.siguiente = this.cabeza; // El penúltimo apunta a la cabeza
+                    this.cola = previo; // Ahora el penúltimo es la cola
+                }
+                // Caso 4: El nodo está en medio de la lista
+                else {
+                    previo.siguiente = actual.siguiente; // "Saltamos" el nodo eliminado
+                }
+
+                // El GC de JS limpiará de memoria al nodo `actual` si ya no tiene referencias
+                break; // Rompemos el ciclo porque ya eliminamos el nodo 
+            }
+            // Avanzamos los punteros
+            previo = actual;
+            actual = actual.siguiente;
+        } while (actual !== this.cabeza);
+
+        return encontrado;
     }
 
     /**

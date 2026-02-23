@@ -360,54 +360,15 @@
 
             if (val === '') return;
 
-            // IMPORTANTE: Tu archivo original JS de ListaCircular aún no tiene la función "eliminar",
-            // así que la añadiremos dinámicamente aquí a la instancia (Monkey Patching visual), 
-            // PERO te recomiendo como práctica añadirla luego físicamente a ListaCircular.js.
+            // Llamada directa al método de la clase
+            const success = lista.eliminar(val);
 
-            if (!lista.cabeza) {
-                showToast('❌ La lista está vacía', '#ff0000');
-                return;
-            }
-
-            let actual = lista.cabeza;
-            let previo = lista.cola; // Empezamos con el previo apuntando al último
-            let encontrado = false;
-
-            do {
-                // Comparamos convirtiendo a string por seguridad
-                if (String(actual.dato) === String(val)) {
-                    encontrado = true;
-                    // Caso 1: Hay un solo nodo en la lista
-                    if (actual === lista.cabeza && actual.siguiente === lista.cabeza) {
-                        lista.cabeza = null;
-                        lista.cola = null;
-                    }
-                    // Caso 2: El nodo a eliminar es la cabeza
-                    else if (actual === lista.cabeza) {
-                        lista.cabeza = actual.siguiente;
-                        lista.cola.siguiente = lista.cabeza; // Mantenemos la circularidad
-                    }
-                    // Caso 3: El nodo a eliminar es la cola
-                    else if (actual === lista.cola) {
-                        previo.siguiente = lista.cabeza;
-                        lista.cola = previo;
-                    }
-                    // Caso 4: El nodo está en medio
-                    else {
-                        previo.siguiente = actual.siguiente;
-                    }
-                    break;
-                }
-                previo = actual;
-                actual = actual.siguiente;
-            } while (actual !== lista.cabeza);
-
-            if (encontrado) {
+            if (success) {
                 renderGraph();
                 showToast(`🗑️ Nodo eliminado: ${val}`, '#ff00ff');
                 input.value = '';
             } else {
-                showToast(`❌ Valor ${val} no encontrado`, '#ff0000');
+                showToast(`❌ Valor ${val} no encontrado en la lista`, '#ff0000');
             }
         }
 
